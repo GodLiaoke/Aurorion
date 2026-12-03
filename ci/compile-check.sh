@@ -1,25 +1,23 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────
 # 编译检查（arm64e / iPhoneOS SDK）
+#   ★ 兼容 macOS 自带的 bash 3.2（不用数组传参、不用 local -a）
 #
 # 只做 -fsyntax-only：不链接、不打包、不产出 ipa。
 #
-# 两组文件：
-#   GROUP=project  → 本项目 20 个 .m（必须 0 error，作为 CI 门禁）
-#   GROUP=vendor   → DS 链 14 个 .m（需要 DarkSpeed 包里的私有头，
-#                    缺头会报错，仅作参考，不影响门禁）
-#   GROUP=all      → 两组都跑
+#   GROUP=project  本项目 20 个 .m（门禁，必须 0 error）【默认】
+#   GROUP=vendor   DS 链 14 个 .m（缺 DS 私有头会报错，仅参考）
+#   GROUP=all      两组都跑，只有 project 决定退出码
 #
 # 用法：
-#   bash ci/compile-check.sh                       # macOS + Xcode
-#   SDK=/path/iPhoneOS16.5.sdk NO_MODULES=1 \
-#     bash ci/compile-check.sh                     # Linux 交叉检查
-# 退出码：0 = 门禁组全过；非 0 = 门禁组失败数
+#   bash ci/compile-check.sh
+#   SDK=/path/iPhoneOS16.5.sdk NO_MODULES=1 bash ci/compile-check.sh   # Linux
+# 退出码：0 = 门禁组全过；>0 = 门禁组失败文件数
 # ─────────────────────────────────────────────────────────────
-set -uo pipefail
+set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 GROUP="${GROUP:-project}"
 
@@ -37,59 +35,25 @@ if [ ! -d "$KX" ]; then
   exit 1
 fi
 
-INC=(
-  -I"$KX" -I"$KX/pe" -I"$KX/TaskRop"
-  -I"$ROOT/ci/compat-headers"
-  -I"$ROOT/src"
-)
-# DarkSpeed 官方头文件存在时优先用它，垫片自然被覆盖
-[ -d "$ROOT/Vendor/darksword-headers" ] && INC+=(-I"$ROOT/Vendor/darksword-headers")
-[ -d "$ROOT/Vendor/darksword-lib/choma" ] && INC+=(-I"$ROOT/Vendor/darksword-lib/choma")
+INC="-I$KX -I$KX/pe -I$KX/TaskRop -I$ROOT/ci/compat-headers -I$ROOT/src"
+# DarkSpeed 官方头文件/库存在时优先用它们，垫片自然退居其后
+[ -d "$ROOT/Vendor/darksword-headers" ] && INC="$INC -I$ROOT/Vendor/darksword-headers"
+[ -d "$ROOT/Vendor/darksword-lib/choma" ] && INC="$INC -I$ROOT/Vendor/darksword-lib/choma"
 
-FLAGS=(
-  -target arm64e-apple-ios15.0 -isysroot "$SDK"
-  -O2 -fobjc-arc -w
-  -fvisibility=hidden
-)
+FLAGS="-target arm64e-apple-ios15.0 -isysroot $SDK -O2 -fobjc-arc -w -fvisibility=hidden"
 if [ "${NO_MODULES:-0}" != "1" ]; then
-  FLAGS+=(-fmodules -fcxx-modules)
+  FLAGS="$FLAGS -fmodules -fcxx-modules"
 fi
 
-PROJECT_SRCS=(
-  JFCore.m JFPT.m JFMem.m JFWorld.m JFESP.m JFUI.m
-  JFImg.m JFHost.m JFLuminMenu.m JFSecure.m JFTrap.m
-  JFBundle.m JFAnti.m JFExpire.m JFPin.m JFCard.m
-  JFLicenseGate.m JFTouch.m JFKeepAlive.m main.m
-)
-VENDOR_SRCS=(
-  darksword.m offsets.m utils.m decrypt.m persistence.m
-  pe/vfs.m pe/sbx.m pe/vnode.m
-  TaskRop/RemoteCall.m TaskRop/exc.m TaskRop/thread.m
-  TaskRop/vm.m TaskRop/pac.m TaskRop/findcachedataoff.m
-)
+PROJECT_SRCS="JFCore.m JFPT.m JFMem.m JFWorld.m JFESP.m JFUI.m
+JFImg.m JFHost.m JFLuminMenu.m JFSecure.m JFTrap.m
+JFBundle.m JFAnti.m JFExpire.m JFPin.m JFCard.m
+JFLicenseGate.m JFTouch.m JFKeepAlive.m main.m"
 
-run_group() {
-  local label="$1"; shift
-  local -a list=("$@")
-  local fail=0 pass=0 failed=()
-  echo "──── $label（${#list[@]} 个文件）────"
-  for f in "${list[@]}"; do
-    [ -f "$f" ] || { echo "❌ 缺文件: $f"; fail=$((fail+1)); failed+=("$f(缺失)"); continue; }
-    OUT="$(clang -fsyntax-only "${FLAGS[@]}" "${INC[@]}" "$f" 2>&1)"
-    if [ $? -ne 0 ]; then
-      N=$(printf '%s\n' "$OUT" | grep -c "error:")
-      echo "❌ $f  ($N error)"
-      printf '%s\n' "$OUT" | grep "error:" | head -6 | sed 's/^/     /'
-      fail=$((fail+1)); failed+=("$f($N)")
-    else
-      pass=$((pass+1))
-    fi
-  done
-  echo "→ 通过 $pass / ${#list[@]}，失败 $fail"
-  [ "$fail" -gt 0 ] && echo "  失败清单: ${failed[*]}"
-  echo
-  return "$fail"
-}
+VENDOR_SRCS="darksword.m offsets.m utils.m decrypt.m persistence.m
+pe/vfs.m pe/sbx.m pe/vnode.m
+TaskRop/RemoteCall.m TaskRop/exc.m TaskRop/thread.m
+TaskRop/vm.m TaskRop/pac.m TaskRop/findcachedataoff.m"
 
 echo "== SDK: $SDK"
 echo "== GROUP: $GROUP"
@@ -97,22 +61,55 @@ echo
 
 GATE_FAIL=0
 
-case "$GROUP" in
-  project)
-    run_group "项目源码" "${PROJECT_SRCS[@]}" || GATE_FAIL=$?
-    ;;
-  vendor)
-    run_group "DS 链（参考组，不进 CI 门禁）" "${VENDOR_SRCS[@]/#/Vendor/darksword-kexploit/}" || true
-    ;;
-  all)
-    run_group "项目源码" "${PROJECT_SRCS[@]}" || GATE_FAIL=$?
-    run_group "DS 链（参考组，不进 CI 门禁）" "${VENDOR_SRCS[@]/#/Vendor/darksword-kexploit/}" || true
-    ;;
-  *)
-    echo "未知 GROUP: $GROUP（project / vendor / all）"
-    exit 1
-    ;;
-esac
+# ── 第一轮：项目源码（门禁）────────────────────────────────
+if [ "$GROUP" = "project" ] || [ "$GROUP" = "all" ]; then
+  N=0; PASS=0; FAIL=0; FAILED=""
+  echo "──── 项目源码 ────"
+  for f in $PROJECT_SRCS; do
+    N=$((N + 1))
+    if [ ! -f "$f" ]; then
+      echo "❌ 缺文件: $f"; FAIL=$((FAIL + 1)); FAILED="$FAILED $f(缺失)"; continue
+    fi
+    OUT="$(clang -fsyntax-only $FLAGS $INC "$f" 2>&1)"
+    if [ $? -ne 0 ]; then
+      E=$(printf '%s\n' "$OUT" | grep -c "error:")
+      echo "❌ $f  ($E error)"
+      printf '%s\n' "$OUT" | grep "error:" | head -6 | sed 's/^/     /'
+      FAIL=$((FAIL + 1)); FAILED="$FAILED $f($E)"
+    else
+      PASS=$((PASS + 1))
+    fi
+  done
+  echo "→ 通过 $PASS / $N，失败 $FAIL"
+  [ "$FAIL" -gt 0 ] && echo "  失败清单:$FAILED"
+  echo
+  GATE_FAIL=$FAIL
+fi
+
+# ── 第二轮：DS 链（参考组，不影响退出码）───────────────────
+if [ "$GROUP" = "vendor" ] || [ "$GROUP" = "all" ]; then
+  N=0; PASS=0; FAIL=0; FAILED=""
+  echo "──── DS 链（参考组，不进 CI 门禁）────"
+  for f in $VENDOR_SRCS; do
+    N=$((N + 1))
+    P="Vendor/darksword-kexploit/$f"
+    if [ ! -f "$P" ]; then
+      echo "❌ 缺文件: $P"; FAIL=$((FAIL + 1)); FAILED="$FAILED $f(缺失)"; continue
+    fi
+    OUT="$(clang -fsyntax-only $FLAGS $INC "$P" 2>&1)"
+    if [ $? -ne 0 ]; then
+      E=$(printf '%s\n' "$OUT" | grep -c "error:")
+      echo "❌ $P  ($E error)"
+      printf '%s\n' "$OUT" | grep "error:" | head -4 | sed 's/^/     /'
+      FAIL=$((FAIL + 1)); FAILED="$FAILED $f($E)"
+    else
+      PASS=$((PASS + 1))
+    fi
+  done
+  echo "→ 通过 $PASS / $N，失败 $FAIL"
+  [ "$FAIL" -gt 0 ] && echo "  失败清单:$FAILED"
+  echo
+fi
 
 echo "════════════════════════════════════"
 if [ "$GROUP" = "vendor" ]; then
@@ -124,8 +121,7 @@ if [ "$GATE_FAIL" -eq 0 ]; then
   echo " 门禁组全部通过"
   echo " COMPILE_OK"
   exit 0
-else
-  echo " 门禁组失败 $GATE_FAIL 个文件"
-  echo " COMPILE_FAIL"
-  exit "$GATE_FAIL"
 fi
+echo " 门禁组失败 $GATE_FAIL 个文件"
+echo " COMPILE_FAIL"
+exit "$GATE_FAIL"
