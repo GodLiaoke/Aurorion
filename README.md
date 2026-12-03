@@ -15,7 +15,7 @@ iOS 端 KRW 起爆 + 宿主渲染工程（SpringBoard CAContext 绘制），目�
 ├── tests/                           offset_audit.py（偏移对账）、preflight.sh、jf_world_test.c
 ├── tools/                           diff_versions.py
 ├── Vendor/darksword-kexploit/       DS 链源码（darksword / offsets / utils / pe / TaskRop）
-├── ci/compile-check.sh              编译检查脚本（CI 用）
+├── ci/compile_check.py              编译检查脚本（CI 用，Python）
 ├── ci/compat-headers/               仅语法检查用的声明垫片（不参与链接）
 ├── build_pure.sh                    构建脚本 → build/Aurorion.ipa（未签名）
 └── .github/workflows/build.yml      CI：编译检查 + 打包
@@ -63,7 +63,7 @@ entitlements 见 `res/ents.plist`。装机器前先确认机型与 iOS 版本在
 ## 4. 编译检查（无需真机）
 
 ```bash
-bash ci/compile-check.sh        # 逐文件 clang -fsyntax-only，全过输出 COMPILE_OK
+python3 ci/compile_check.py     # 逐文件 clang -fsyntax-only，全过输出 COMPILE_OK
 ```
 
 CI（`.github/workflows/build.yml`）在每次 push 时跑这个检查；

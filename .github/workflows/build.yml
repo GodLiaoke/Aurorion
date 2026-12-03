@@ -41,13 +41,13 @@ jobs:
         env:
           SDK: ${{ github.workspace }}/.sdk/iPhoneOS16.5.sdk
           GROUP: project
-        run: bash ci/compile-check.sh
+        run: python3 ci/compile_check.py
       - name: DS 链（参考组，缺私有头会报错，不进门禁）
         continue-on-error: true
         env:
           SDK: ${{ github.workspace }}/.sdk/iPhoneOS16.5.sdk
           GROUP: vendor
-        run: bash ci/compile-check.sh
+        run: python3 ci/compile_check.py
 
   # ── 3) 打包未签名 ipa：需要 macOS runner + Vendor 预编译件 ─────
   package:
@@ -83,7 +83,7 @@ jobs:
       - name: 真机 SDK 下编译检查
         env:
           GROUP: all
-        run: bash ci/compile-check.sh
+        run: python3 ci/compile_check.py
 
       - name: 构建未签名 ipa
         if: steps.vendor.outputs.ready == 'true'
