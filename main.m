@@ -635,7 +635,6 @@ static volatile int g_jfStopAll = 0;
                            (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor ];
             gl.startPoint = CGPointMake(0.5, 0.0);
             gl.endPoint   = CGPointMake(0.5, 0.7);
-            gl.userInteractionEnabled = NO;
             [boot.layer insertSublayer:gl atIndex:0];
         }
         if (@available(iOS 13.0, *)) {

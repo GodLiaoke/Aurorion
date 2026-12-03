@@ -21,6 +21,7 @@
 #import "JFUI.h"
 
 #include <string.h>
+#include <sys/mman.h>
 #include <dlfcn.h>
 #include <math.h>
 #include <mach/mach_time.h>
