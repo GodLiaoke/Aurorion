@@ -115,7 +115,6 @@ case "$GROUP" in
 esac
 
 echo "════════════════════════════════════"
-if [ "$GROUP_FAIL" ]; then :; fi
 if [ "$GROUP" = "vendor" ]; then
   echo " 参考组跑完（不进门禁）"
   echo " COMPILE_OK"
