@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>get-task-allow</key>
+	<true/>
+
+	<!-- ★ v177：从 Filza 的 IPA 里抠出来的关键三条。
+	     IOSurfaceCreate 在 Filza 进程里能成、在我们这里 100% 返回 NULL，
+	     差别就在 iokit-user-client-class：没这个权限连 IOSurfaceRootUserClient 都打不开。 -->
+	<key>com.apple.security.iokit-user-client-class</key>
+	<array>
+		<string>IOSurfaceRootUserClient</string>
+		<string>AGXDeviceUserClient</string>
+	</array>
+
+	<!-- Filza 同款：不在容器里、任意路径可读写（起爆/落盘 kernelcache 都要） -->
+
+	<!-- Filza 同款平台权限：绕过沙盒 profile 的常规限制 -->
+	<key>platform-application</key>
+	<true/>
+
+	<!-- ★ v274：辅助线要读全局触摸（IOHIDEventSystemClient Monitor） -->
+	<key>com.apple.private.hid.client.event-monitor</key>
+	<true/>
+	<key>com.apple.private.hid.client.event-filter</key>
+	<true/>
+
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)*</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── 1) 编译检查：真 iPhoneOS SDK 下逐文件类型检查 ──────────────
+  compile-check:
+    name: 编译检查 (iPhoneOS SDK)
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 工具链
+        run: |
+          xcodebuild -version
+          echo "SDK: $(xcrun --sdk iphoneos --show-sdk-path)"
+
+      - name: 语法 / 类型检查
+        run: bash ci/compile-check.sh
+
+  # ── 2) 打包 ipa：需要 Vendor 预编译库（不在本仓库内）────────────
+  package:
+    name: 打包未签名 ipa
+    runs-on: macos-14
+    needs: compile-check
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查 Vendor 预编译件
+        id: vendor
+        run: |
+          MISSING=""
+          [ -d Vendor/darksword-headers ]                 || MISSING="$MISSING darksword-headers"
+          [ -d Vendor/darksword-lib/choma ]               || MISSING="$MISSING choma"
+          [ -f Vendor/darksword-lib-thin/libxpf.dylib ]   || MISSING="$MISSING libxpf.dylib"
+          [ -f Vendor/darksword-lib-thin/libgrabkernel2.dylib ] || MISSING="$MISSING libgrabkernel2.dylib"
+          if [ -z "$MISSING" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Vendor 预编译件齐全，开始打包"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::跳过打包，缺：$MISSING —— 把这些放进 Vendor/ 对应目录后重跑即可。"
+          fi
+
+      - name: 构建未签名 ipa
+        if: steps.vendor.outputs.ready == 'true'
+        run: OUT="$PWD/build_ci" bash build_pure.sh
+
+      - name: 上传产物
+        if: steps.vendor.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aurorion-ipa
+          path: build_ci/Aurorion.ipa
+          retention-days: 14

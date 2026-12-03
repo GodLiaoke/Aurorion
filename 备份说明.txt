@@ -1,0 +1,28 @@
+源码备份 —— v214.2 复原（可编译）
+备份时间：2026-11-21
+
+目录
+  *.m / *.h          37 个源文件（JFCore / JFESP / JFWorld / JFHost / JFGPU / JFTouch / JFLuminMenu / main …）
+  res/               Info.plist、ents.plist、Minecraft.ttf、kernelcache
+  build_pure.sh      构建脚本（路径已指向本目录，自包含）
+  编译说明.md        9 个已知问题各自对应的文件与行号
+  备份说明.txt       本文件
+
+编译
+  cd 源码备份_v2142复原
+  VENDOR=/path/to/DarkSpeed-main OUT=$PWD/build ./build_pure.sh
+
+验证状态（对着 v214.2 原件二进制量的）
+  日志字符串       365 / 365  一致
+  文件总大小       1,488,464   完全一致
+  __const 段       4,976       完全一致
+  世界槽表         0xCE500 的 5 个 qword 逐字节一致
+  __text 代码段    452,248 vs 455,508（+3,260，drawPrims 写法差异）
+
+已包含的修
+  JFCore.m 2537 行  static jfCand_t cands[8192]（原来 65536，白占 3MB __bss）
+
+必须知道的一件事
+  JFCore.m 488 行槽表：{0x9ECD5F0, 0xA156538, 0x80B3320, 0x9E24158, 0xA1549F8}
+  0x9ECD5F0 是 Slate 的 FGlobalTabmanager 单例，不是 UWorld；
+  真 GWorld 槽是 0xA156538。进对局后若 Num=0 / [相机] loc=(0,0,0)，把它提到第一位。
