@@ -7,3 +7,5 @@ build*/
 # Vendor 预编译库（需要时手动放进 Vendor/darksword-lib-thin/ 再提交）
 *.dylib
 !Vendor/darksword-lib-thin/*.dylib
+.sdk/
+build_ci/

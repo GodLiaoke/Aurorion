@@ -36,9 +36,13 @@ INC=(
 
 FLAGS=(
   -target arm64e-apple-ios15.0 -isysroot "$SDK"
-  -O2 -fobjc-arc -fmodules -fcxx-modules -w
+  -O2 -fobjc-arc -w
   -fvisibility=hidden
 )
+# Xcode 环境走 module map；Linux 交叉检查（NO_MODULES=1）关掉，避免 module 缓存问题
+if [ "${NO_MODULES:-0}" != "1" ]; then
+  FLAGS+=(-fmodules -fcxx-modules)
+fi
 
 # 1) 本项目源码
 SRCS=(
