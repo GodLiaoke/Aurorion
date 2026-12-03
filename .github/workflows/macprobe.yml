@@ -1,0 +1,16 @@
+name: macprobe
+on:
+  workflow_dispatch:
+jobs:
+  m13:
+    runs-on: macos-13
+    steps:
+      - run: echo "macos-13 ok"; sw_vers; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-path
+  m14:
+    runs-on: macos-14
+    steps:
+      - run: echo "macos-14 ok"; sw_vers; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-path
+  m15:
+    runs-on: macos-15
+    steps:
+      - run: echo "macos-15 ok"; sw_vers; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-path
